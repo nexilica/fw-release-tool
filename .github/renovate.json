@@ -1,7 +1,321 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "A copy of the default preset of nexilica/renovate-config, which is private: this repo is public, and Renovate cannot read that preset from it. Bring this file in step with the preset when the preset changes."
+  ],
   "extends": [
-    "github>nexilica/renovate-config",
-    "github>nexilica/renovate-config:python"
+    "config:recommended",
+    "helpers:pinGitHubActionDigestsToSemver"
+  ],
+  "timezone": "Europe/Rome",
+  "schedule": [
+    "before 9am every weekday"
+  ],
+  "labels": [
+    "dependencies"
+  ],
+  "semanticCommits": "enabled",
+  "semanticCommitType": "chore",
+  "semanticCommitScope": "deps",
+  "rangeStrategy": "auto",
+  "prConcurrentLimit": 10,
+  "prHourlyLimit": 0,
+  "rebaseWhen": "conflicted",
+  "internalChecksFilter": "strict",
+  "platformAutomerge": false,
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "labels": [
+      "dependencies",
+      "security"
+    ],
+    "minimumReleaseAge": null
+  },
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": [
+      "before 9am on monday"
+    ],
+    "automerge": true
+  },
+  "pre-commit": {
+    "enabled": true
+  },
+  "customManagers": [
+    {
+      "description": "Versions pinned in shell scripts, each on the line after a '# renovate: datasource=<datasource> depName=<name> [versioning=<scheme>]' comment, as [export] VAR=\"<version>\" (single or double quotes, any indentation, optional leading v). A bump changes only the version: whatever the script downloads or builds from it is regenerated on the Renovate branch by hand or by CI.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)[^/]+\\.sh$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>[a-z0-9.-]+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\r?\\n[ \\t]*(?:export[ \\t]+)?[A-Z][A-Z0-9_]*=[\"']v?(?<currentValue>[^\"'\\r\\n]+)[\"']"
+      ],
+      "extractVersionTemplate": "^v?(?<version>.+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Every dependency commit is chore(deps). config:recommended types runtime dependencies as fix through packageRules, which override the top-level semanticCommitType.",
+      "matchPackageNames": [
+        "*"
+      ],
+      "semanticCommitType": "chore"
+    },
+    {
+      "description": "Quarantine + automerge non-major updates. CI (lint + test) is the real gate; the 5-day age lets a poisoned release get yanked before it ever merges.",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "minimumReleaseAge": "5 days",
+      "automerge": true
+    },
+    {
+      "description": "Pinning to a version already in use introduces no new code, so skip the quarantine (CI still gates the merge). Real SHA bumps (digest) keep the 5-day age from the rule above, except where a rule below lifts it.",
+      "matchUpdateTypes": [
+        "pin",
+        "pinDigest"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "A Docker digest bump rebuilds a tag already in use. Docker Hub restarts the release age on every re-push of a tag and GHCR publishes no timestamp, so a release age would hold these updates forever.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "Major updates: always a manual, reviewable PR.",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "automerge": false,
+      "minimumReleaseAge": "5 days",
+      "addLabels": [
+        "major"
+      ]
+    },
+    {
+      "description": "Nexilica's own packages, images and actions need no quarantine, and a git ref carries no release timestamp to age against.",
+      "matchPackageNames": [
+        "nexilica/**",
+        "https://github.com/nexilica/**",
+        "registry.nexilica.com/**"
+      ],
+      "minimumReleaseAge": "0 days"
+    },
+    {
+      "description": "A git ref update (uv `rev =`) moves to the head of the default branch, which may be unreleased code, even when the ref is a tag name: always a reviewed PR. Declaring the source with `tag =` gets release updates instead.",
+      "matchDatasources": [
+        "git-refs"
+      ],
+      "automerge": false
+    },
+    {
+      "description": "A Python minor is a new language runtime: images, wheels and CI have to move together, so it is one reviewed PR wherever it is declared (image tag, .python-version, workflow input).",
+      "matchDepNames": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "automerge": false,
+      "groupName": "python runtime",
+      "addLabels": [
+        "runtime"
+      ]
+    },
+    {
+      "description": "A Node minor is a new language runtime: one reviewed PR wherever it is declared (image tag, .nvmrc, engines, workflow input).",
+      "matchDepNames": [
+        "node"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "automerge": false,
+      "groupName": "node runtime",
+      "addLabels": [
+        "runtime"
+      ]
+    },
+    {
+      "description": "requires-python is the interpreter floor a project chooses; Renovate would narrow it to the newest release.",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepTypes": [
+        "requires-python"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "Datastore servers migrate data or change defaults between minors: a reviewed PR, never automerge.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "postgres",
+        "redis",
+        "clickhouse/clickhouse-server"
+      ],
+      "matchUpdateTypes": [
+        "major",
+        "minor"
+      ],
+      "automerge": false,
+      "addLabels": [
+        "datastore"
+      ]
+    },
+    {
+      "description": "Label every update found in a workflow.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "addLabels": [
+        "ci"
+      ]
+    },
+    {
+      "description": "One PR for the non-major bumps of actions and reusable workflows. Runtimes, runners and images declared in a workflow follow their own rules, and a major gets its own PR so one breaking action does not hold back the rest.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "action",
+        "workflow"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "Group pre-commit hook bumps (.pre-commit-config.yaml) into one PR.",
+      "matchManagers": [
+        "pre-commit"
+      ],
+      "addLabels": [
+        "pre-commit"
+      ],
+      "groupName": "pre-commit-hooks"
+    },
+    {
+      "description": "One PR for the non-major bumps of everything under [dependency-groups]; a major gets its own PR so one breaking tool does not hold back the rest.",
+      "matchManagers": [
+        "pep621"
+      ],
+      "matchDepTypes": [
+        "dependency-groups"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "python-dev-tooling"
+    },
+    {
+      "description": "PySide6 pins its sub-packages and shiboken6 to its own exact version, so the family moves in one PR: separate bumps cannot resolve or install.",
+      "matchDatasources": [
+        "pypi"
+      ],
+      "matchPackageNames": [
+        "pyside6",
+        "pyside6-essentials",
+        "pyside6-addons",
+        "shiboken6"
+      ],
+      "groupName": "pyside6"
+    },
+    {
+      "description": "One PR for the non-major bumps of every npm devDependency; a major gets its own PR so one breaking tool does not hold back the rest.",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchDepTypes": [
+        "devDependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "ts-dev-tooling"
+    },
+    {
+      "description": "Indirect Go modules (`// indirect` in go.mod) are off by default in the gomod manager, and OSV fix PRs cover direct dependencies only, so a vulnerable transitive module would move only when a direct one happened to pull it forward. Update them, tidying go.mod and go.sum after each bump.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "enabled": true,
+      "postUpdateOptions": [
+        "gomodTidy"
+      ]
+    },
+    {
+      "description": "One PR for the non-major bumps of every indirect Go module.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "go indirect dependencies"
+    },
+    {
+      "description": "Never move an indirect Go module across a major: a major changes the module path, so the bump would replace a path the code imports with one nothing imports.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchDepTypes": [
+        "indirect"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "One PR for the patch and digest bumps of every Docker image: each merge moves the base under the others, so separate PRs re-run CI one after another. Minors keep their own PR, where the runtime and datastore rules above make them reviewed.",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "digest"
+      ],
+      "groupName": "docker images (patch)"
+    },
+    {
+      "description": "Label every Docker image update.",
+      "matchManagers": [
+        "dockerfile",
+        "docker-compose"
+      ],
+      "addLabels": [
+        "docker"
+      ]
+    }
   ]
 }
